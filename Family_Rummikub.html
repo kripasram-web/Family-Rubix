@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Family Rummikub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --felt-bg: #1f4e3d;
+      --felt-dark: #16382b;
+      --wood-light: #a66c3e;
+      --wood-dark: #6b4122;
+      --tile-bg: #fdfaf3;
+      --tile-edge: #e2d8c3;
+      --tile-shadow: #c4b596;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--felt-dark);
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(45, 112, 87, 0.55) 0%, rgba(22, 56, 43, 0.95) 85%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 6px);
+      color: #fefaf0;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Wood Rack & Frame Aesthetic */
+    .wood-panel {
+      background: linear-gradient(180deg, #8b562e 0%, #6b4122 100%);
+      border: 2px solid #a66c3e;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 2px 3px rgba(255, 220, 180, 0.2);
+    }
+
+    .wood-rack {
+      background: linear-gradient(180deg, #996036 0%, #734523 65%, #573318 100%);
+      border-top: 3px solid #c28554;
+      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.4), inset 0 2px 6px rgba(255, 225, 190, 0.2);
+    }
+
+    .rack-groove {
+      background: linear-gradient(180deg, rgba(35, 18, 6, 0.65) 0%, rgba(65, 36, 16, 0.25) 100%);
+      border-radius: 0.75rem;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.45), 0 1px 0 rgba(255,220,180,0.18);
+    }
+
+    /* Tactile Ivory Tile */
+    .rk-tile {
+      position: relative;
+      width: 2.35rem;
+      height: 3.15rem;
+      background: linear-gradient(165deg, #fffdf9 0%, #f7f1e3 100%);
+      border-radius: 0.45rem;
+      border: 1px solid #e6dbc5;
+      box-shadow:
+        0 3px 0 #c7b99e,
+        0 5px 8px rgba(0, 0, 0, 0.35),
+        inset 0 2px 2px rgba(255, 255, 255, 0.9);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 1.3rem;
+      line-height: 1;
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.12s ease, border-color 0.12s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+      .rk-tile {
+        width: 2.75rem;
+        height: 3.65rem;
+        font-size: 1.5rem;
+      }
+    }
+
+    .rk-tile::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 0.3rem;
+      background: radial-gradient(circle at 50% 42%, rgba(0,0,0,0.035) 0%, transparent 72%);
+      pointer-events: none;
+    }
+
+    .rk-tile:active {
+      transform: translateY(2px) scale(0.97);
+    }
+
+    .rk-tile.selected {
+      transform: translateY(-7px) scale(1.06);
+      border-color: #f59e0b;
+      box-shadow:
+        0 3px 0 #b45309,
+        0 0 0 3px rgba(251, 191, 36, 0.75),
+        0 10px 16px rgba(0, 0, 0, 0.45);
+      z-index: 20;
+    }
+
+    .rk-tile.from-rack {
+      outline: 2px solid rgba(16, 185, 129, 0.75);
+      outline-offset: -2px;
+    }
+
+    /* Classic Rummikub Tile Colors */
+    .tile-red { color: #d62828; }
+    .tile-blue { color: #1d4ed8; }
+    .tile-orange { color: #ea580c; }
+    .tile-black { color: #1f2937; }
+
+    /* Table Set Groupings */
+    .table-set {
+      background: rgba(15, 41, 31, 0.55);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 0.75rem;
+      padding: 0.35rem 0.45rem;
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.2rem;
+      min-height: 3.85rem;
+      transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+    }
+
+    @media (min-width: 640px) {
+      .table-set {
+        padding: 0.45rem 0.55rem;
+        gap: 0.25rem;
+        min-height: 4.55rem;
+      }
+    }
+
+    .table-set.invalid-set {
+      border-color: #ef4444;
+      background: rgba(153, 27, 27, 0.32);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
+    }
+
+    .table-set.valid-new-set {
+      border-color: rgba(52, 211, 153, 0.65);
+    }
+
+    .drop-slot {
+      width: 1.55rem;
+      height: 3.05rem;
+      border: 2px dashed rgba(251, 191, 36, 0.75);
+      background: rgba(251, 191, 36, 0.15);
+      border-radius: 0.4rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fde68a;
+      font-weight: 700;
+      font-size: 1.1rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      animation: pulseSlot 1.4s infinite ease-in-out;
+    }
+
+    @keyframes pulseSlot {
+      0%, 100% { opacity: 0.7; transform: scale(0.96); }
+      50% { opacity: 1; transform: scale(1.02); }
+    }
+
+    .new-set-btn {
+      border: 2px dashed rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 0.75rem;
+      min-height: 3.85rem;
+      padding: 0 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #fef3c7;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .new-set-btn:active, .new-set-btn.active-target {
+      background: rgba(251, 191, 36, 0.22);
+      border-color: #fbbf24;
+      color: #fff;
+    }
+
+    /* Smooth Toast */
+    #toast-container {
+      pointer-events: none;
+    }
+    .toast-msg {
+      animation: slideDown 0.25s ease-out;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Custom subtle scrollbars */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md flex flex-col gap-2 items-center"></div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 1: WELCOME / LOBBY ENTRY                                       -->
+  <!-- =================================================================== -->
+  <div id="screen-home" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md wood-panel rounded-3xl p-6 sm:p-8 text-center">
+      <!-- Decorative Title Tiles -->
+      <div class="flex justify-center gap-1.5 mb-4">
+        <div class="rk-tile tile-red !w-10 !h-12 !text-xl -rotate-6 pointer-events-none">7</div>
+        <div class="rk-tile tile-blue !w-10 !h-12 !text-xl -rotate-2 pointer-events-none">8</div>
+        <div class="rk-tile tile-orange !w-10 !h-12 !text-xl rotate-2 pointer-events-none">9</div>
+        <div class="rk-tile tile-black !w-10 !h-12 !text-xl rotate-6 pointer-events-none" aria-label="Joker">
+          <svg viewBox="0 0 36 36" class="w-7 h-7">
+            <circle cx="18" cy="18" r="14" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+            <circle cx="13" cy="15" r="2" fill="#1f2937"/>
+            <circle cx="23" cy="15" r="2" fill="#1f2937"/>
+            <path d="M11 21 Q18 28 25 21" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M9 11 L13 6 L18 10 L23 6 L27 11" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <h1 class="font-display text-3xl sm:text-4xl font-bold text-amber-50 tracking-wide drop-shadow">Family Rummikub</h1>
+      <p class="text-amber-200/90 text-sm mt-1 mb-6">Play together across phones or pass-and-play</p>
+
+      <!-- Name Input -->
+      <div class="text-left mb-4">
+        <label for="player-name-input" class="block text-xs font-semibold uppercase tracking-wider text-amber-200 mb-1.5">Your Name</label>
+        <input id="player-name-input" type="text" maxlength="16" placeholder="e.g., Mom, Dad, Leo..."
+          class="w-full px-4 py-3 rounded-xl bg-amber-50 text-stone-900 font-semibold placeholder-stone-400 border-2 border-amber-300/60 focus:outline-none focus:border-amber-400 shadow-inner" />
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 gap-2 mb-5">
+        <button id="btn-create-room" class="py-3.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold shadow-lg border-b-4 border-emerald-800 transition">
+          Create Room
+        </button>
+        <button id="btn-open-join" class="py-3.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-stone-950 font-bold shadow-lg border-b-4 border-amber-700 transition">
+          Join Room
+        </button>
+      </div>
+
+      <!-- Join Room Code Box -->
+      <div id="join-code-box" class="hidden mb-5 p-3.5 rounded-2xl bg-black/25 border border-amber-200/20">
+        <label for="room-code-input" class="block text-xs font-semibold uppercase tracking-wider text-amber-200 mb-1.5">4-Letter Room Code</label>
+        <div class="flex gap-2">
+          <input id="room-code-input" type="text" maxlength="4" placeholder="ABCD"
+            class="flex-1 uppercase text-center tracking-[0.3em] font-display text-xl px-3 py-2.5 rounded-xl bg-amber-50 text-stone-900 font-bold border-2 border-amber-300 focus:outline-none" />
+          <button id="btn-join-confirm" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold border-b-4 border-emerald-800 active:scale-95 transition">
+            Go
+          </button>
+        </div>
+      </div>
+
+      <div class="relative my-5 flex items-center justify-center">
+        <div class="border-t border-amber-200/25 w-full"></div>
+        <span class="px-3 text-xs uppercase tracking-wider text-amber-200/75 bg-[#7a4d29] rounded-full">Or</span>
+        <div class="border-t border-amber-200/25 w-full"></div>
+      </div>
+
+      <!-- Pass and Play Button -->
+      <button id="btn-local-mode" class="w-full py-3 rounded-xl bg-stone-800/80 hover:bg-stone-700/80 active:scale-[0.98] text-amber-100 font-semibold border border-amber-300/30 shadow transition flex items-center justify-center gap-2">
+        <span>📱</span> Pass-and-Play (Single Device)
+      </button>
+
+      <p id="conn-status" class="mt-4 text-xs text-amber-200/80"></p>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 2: LOBBY (MULTIPLAYER OR LOCAL SETUP)                          -->
+  <!-- =================================================================== -->
+  <div id="screen-lobby" class="hidden flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md wood-panel rounded-3xl p-6 sm:p-7">
+      <div class="flex items-center justify-between mb-4">
+        <button id="btn-leave-lobby" class="text-xs font-semibold text-amber-200 hover:text-white px-2.5 py-1.5 rounded-lg bg-black/25">← Back</button>
+        <span id="lobby-mode-badge" class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-900/80 text-emerald-200 border border-emerald-500/40">Online Room</span>
+      </div>
+
+      <!-- Room Code Display -->
+      <div id="lobby-code-banner" class="mb-5 p-4 rounded-2xl bg-black/30 border border-amber-300/30 text-center">
+        <div class="text-xs uppercase tracking-widest text-amber-200/80 mb-1">Family Room Code</div>
+        <div class="flex items-center justify-center gap-3">
+          <span id="display-room-code" class="font-display text-4xl font-bold tracking-[0.22em] text-amber-300">----</span>
+          <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-bold active:scale-95 transition">
+            Copy
+          </button>
+        </div>
+        <p class="text-[11px] text-amber-100/70 mt-1.5">Share this code so family can join on their phones</p>
+      </div>
+
+      <!-- Players List -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-200">Players (<span id="lobby-player-count">0</span>/4)</h2>
+          <span class="text-[11px] text-amber-100/70">2 to 4 players</span>
+        </div>
+        <div id="lobby-players-list" class="flex flex-col gap-2"></div>
+
+        <!-- Local Pass-and-Play Add Player -->
+        <div id="local-add-player-box" class="hidden mt-3 flex gap-2">
+          <input id="local-player-name" type="text" maxlength="14" placeholder="Add family member..."
+            class="flex-1 px-3 py-2 rounded-xl bg-amber-50 text-stone-900 font-semibold text-sm border border-amber-300 focus:outline-none" />
+          <button id="btn-add-local-player" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm border-b-2 border-amber-700 active:scale-95">
+            + Add
+          </button>
+        </div>
+      </div>
+
+      <!-- House Rules Toggle -->
+      <div class="mb-6 p-3.5 rounded-2xl bg-black/25 border border-amber-200/15 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-bold text-amber-50">Easy Mode for Kids</div>
+          <div class="text-[11px] text-amber-100/75">Skip the 30-point initial meld rule</div>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input id="toggle-easy-mode" type="checkbox" class="sr-only peer">
+          <div class="w-11 h-6 bg-stone-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-amber-50 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+
+      <!-- Start Game Button -->
+      <button id="btn-start-game" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-stone-600 disabled:border-stone-700 disabled:text-stone-300 text-white font-display text-lg font-bold shadow-lg border-b-4 border-emerald-800 active:scale-[0.98] transition">
+        Start Game
+      </button>
+      <p id="lobby-wait-msg" class="text-center text-xs text-amber-200/80 mt-2.5 hidden">Waiting for the host to start the game...</p>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 3: ACTIVE GAME TABLE                                           -->
+  <!-- =================================================================== -->
+  <div id="screen-game" class="hidden flex-1 flex flex-col h-[100dvh] overflow-hidden">
+
+    <!-- Top Status Bar -->
+    <header class="px-3 py-2 bg-[#122e23]/95 border-b border-amber-200/15 flex flex-wrap items-center justify-between gap-2 shrink-0 z-10">
+      <div class="flex items-center gap-2">
+        <span id="game-room-badge" class="font-display text-xs font-bold tracking-wider px-2.5 py-1 rounded-lg bg-amber-900/60 text-amber-200 border border-amber-500/30">LOCAL</span>
+        <div class="flex items-center gap-1.5 text-xs font-semibold text-emerald-100 bg-black/30 px-2.5 py-1 rounded-lg">
+          <span>🀫</span> Pool: <strong id="pool-count" class="text-amber-300">0</strong>
+        </div>
+      </div>
+
+      <!-- Turn Pills -->
+      <div id="players-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"></div>
+
+      <button id="btn-game-rules" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-black/30 hover:bg-black/45 text-amber-200 border border-amber-200/20">?</button>
+    </header>
+
+    <!-- Turn Banner -->
+    <div id="turn-banner" class="px-3 py-1.5 text-center text-xs sm:text-sm font-bold tracking-wide shrink-0 transition-colors bg-emerald-800/80 text-emerald-50 border-b border-emerald-500/30">
+      Your turn! Tap tiles to play.
+    </div>
+
+    <!-- Main Felt Table Area -->
+    <main id="table-area" class="flex-1 overflow-y-auto p-3 sm:p-4 flex flex-col gap-3">
+      <!-- Empty Table State -->
+      <div id="table-empty-hint" class="hidden my-auto text-center text-amber-100/60 text-sm p-6 border-2 border-dashed border-amber-200/20 rounded-2xl max-w-sm mx-auto">
+        The table is empty.<br/>Select tiles from your rack below, then tap <strong>+ New Set</strong> to start!
+      </div>
+
+      <!-- Grid / Wrap of Sets on the Table -->
+      <div id="table-sets-container" class="flex flex-wrap items-start content-start gap-2.5 sm:gap-3 pb-6"></div>
+    </main>
+
+    <!-- Selection Helper Bar (shows when a tile is selected) -->
+    <div id="selection-bar" class="hidden px-3 py-1.5 bg-amber-500 text-stone-950 text-xs font-bold flex items-center justify-between gap-2 shrink-0">
+      <span id="selection-bar-text">Tile selected — tap a dashed slot or "+ New Set"</span>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-return-to-rack" class="hidden px-2.5 py-1 rounded-lg bg-stone-900 text-amber-100 text-[11px] font-bold">Back to Rack</button>
+        <button id="btn-cancel-selection" class="px-2.5 py-1 rounded-lg bg-black/15 text-stone-950 text-[11px] font-bold">Cancel</button>
+      </div>
+    </div>
+
+    <!-- Player Wooden Rack & Controls -->
+    <footer class="wood-rack px-2.5 pt-2 pb-3 shrink-0">
+      <!-- Action Controls Row -->
+      <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-sort-group" class="px-2.5 py-1.5 rounded-lg bg-black/35 hover:bg-black/50 active:scale-95 text-amber-100 text-xs font-bold border border-amber-200/20">Sort 777</button>
+          <button id="btn-sort-run" class="px-2.5 py-1.5 rounded-lg bg-black/35 hover:bg-black/50 active:scale-95 text-amber-100 text-xs font-bold border border-amber-200/20">Sort 789</button>
+          <button id="btn-reset-turn" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 active:scale-95 text-white text-xs font-bold border border-rose-400/40">↺ Reset</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <span id="meld-status-badge" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-950/70 text-amber-300 border border-amber-400/30">Meld: 0/30</span>
+          <button id="btn-draw-tile" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-stone-600 disabled:text-stone-300 active:scale-95 text-stone-950 text-xs font-bold border-b-2 border-amber-700">
+            Draw Tile
+          </button>
+          <button id="btn-end-turn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-stone-600 disabled:text-stone-300 active:scale-95 text-white text-xs font-bold border-b-2 border-emerald-800">
+            End Turn
+          </button>
+        </div>
+      </div>
+
+      <!-- Tiles Rack Groove -->
+      <div id="rack-container" class="rack-groove p-2 flex flex-wrap gap-1.5 justify-center min-h-[4.25rem] max-h-[8.6rem] overflow-y-auto"></div>
+    </footer>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL: PASS DEVICE (LOCAL PASS-AND-PLAY MODE)                       -->
+  <!-- =================================================================== -->
+  <div id="modal-pass-device" class="hidden fixed inset-0 z-50 bg-[#0e2219]/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="wood-panel rounded-3xl p-7 max-w-sm w-full text-center">
+      <div class="text-4xl mb-3">📱</div>
+      <h2 class="font-display text-2xl font-bold text-amber-100 mb-1">Pass the Device</h2>
+      <p class="text-amber-200/90 text-sm mb-5">Hand the phone to <strong id="pass-next-player" class="text-amber-300 text-base">Player</strong></p>
+      <button id="btn-pass-ready" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display text-lg font-bold border-b-4 border-emerald-800 active:scale-95">
+        I'm Ready!
+      </button>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL: VICTORY / RUMMIKUB!                                          -->
+  <!-- =================================================================== -->
+  <div id="modal-victory" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="wood-panel rounded-3xl p-6 sm:p-7 max-w-md w-full text-center">
+      <div class="text-5xl mb-2">🎉</div>
+      <h2 class="font-display text-3xl font-bold text-amber-300 mb-1">Rummikub!</h2>
+      <p class="text-amber-100 text-sm mb-5"><strong id="winner-name" class="text-white text-base">Player</strong> emptied their rack and won the round!</p>
+
+      <div id="victory-scores" class="bg-black/30 rounded-2xl p-3.5 mb-5 text-left flex flex-col gap-2"></div>
+
+      <div class="flex gap-2">
+        <button id="btn-play-again" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold border-b-4 border-emerald-800 active:scale-95">
+          Play Again
+        </button>
+        <button id="btn-victory-home" class="px-4 py-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-100 font-bold border border-amber-200/20 active:scale-95">
+          Home
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL: QUICK RULES                                                  -->
+  <!-- =================================================================== -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="wood-panel rounded-3xl p-6 max-w-md w-full max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display text-2xl font-bold text-amber-200">Quick Rules</h2>
+        <button id="btn-close-rules" class="px-3 py-1 rounded-lg bg-black/30 text-amber-100 font-bold">✕</button>
+      </div>
+      <ul class="text-sm text-amber-50/90 space-y-2.5 leading-relaxed">
+        <li><strong>Groups:</strong> 3 or 4 tiles of the <em>same number</em>, all <em>different colors</em> (e.g. Red 7, Blue 7, Black 7).</li>
+        <li><strong>Runs:</strong> 3 or more <em>consecutive numbers</em> of the <em>same color</em> (e.g. Orange 4, 5, 6). 1 is lowest; cannot wrap around 13.</li>
+        <li><strong>Jokers:</strong> Can act as any number or color. Worth 30 points if left in your rack at the end.</li>
+        <li><strong>First Play (Initial Meld):</strong> Play valid sets totaling at least <strong>30 points</strong> using only your own tiles (unless Easy Mode is ON).</li>
+        <li><strong>How to Move Tiles:</strong> Tap any tile to select it, then tap a dashed <strong>+</strong> slot on any set or tap <strong>+ New Set</strong>.</li>
+        <li><strong>Stuck?</strong> Tap <strong>↺ Reset</strong> to restore everything back to the start of your turn!</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- APPLICATION LOGIC + FIREBASE SYNC                                   -->
+  <!-- =================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // FIREBASE INITIALIZATION
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'family-rummikub-app';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let firebaseReady = false;
+
+    async function initFirebase() {
+      const statusEl = document.getElementById('conn-status');
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          statusEl.textContent = 'Offline / Local Pass-and-Play ready';
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+        firebaseReady = true;
+        statusEl.textContent = '● Online multiplayer ready';
+      } catch (err) {
+        console.warn('Firebase init error:', err);
+        statusEl.textContent = 'Pass-and-Play ready (online sync unavailable)';
+      }
+    }
+
+    // =========================================================================
+    // CONSTANTS & GAME HELPERS
+    // =========================================================================
+    const COLORS = ['red', 'blue', 'orange', 'black'];
+    const COLOR_ORDER = { red: 0, blue: 1, orange: 2, black: 3 };
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function generateRoomCode() {
+      const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Exclude I/O for clarity
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += letters[Math.floor(Math.random() * letters.length)];
+      }
+      return code;
+    }
+
+    function createDeck() {
+      const deck = [];
+      let id = 1;
+      for (let copy = 0; copy < 2; copy++) {
+        for (const color of COLORS) {
+          for (let num = 1; num <= 13; num++) {
+            deck.push({ id: `t${id++}`, color, num, isJoker: false });
+          }
+        }
+      }
+      deck.push({ id: `j1`, color: 'black', num: 0, isJoker: true });
+      deck.push({ id: `j2`, color: 'red', num: 0, isJoker: true });
+      // Fisher-Yates shuffle
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    /**
+     * Validates a single Rummikub set (group or run).
+     * Returns { valid: boolean, type: 'group'|'run'|null, points: number }
+     */
+    function validateSet(tiles) {
+      if (!tiles || tiles.length < 3) {
+        return { valid: false, type: null, points: 0 };
+      }
+      const nonJokers = tiles.filter(t => !t.isJoker);
+      const jokers = tiles.length - nonJokers.length;
+
+      // All jokers (edge case, technically 3+ jokers doesn't happen in standard 2-joker deck)
+      if (nonJokers.length === 0) {
+        return { valid: true, type: 'group', points: 0 };
+      }
+
+      // Check GROUP: 3 or 4 tiles, same number, distinct colors
+      if (tiles.length <= 4) {
+        const targetNum = nonJokers[0].num;
+        const allSameNum = nonJokers.every(t => t.num === targetNum);
+        const colorSet = new Set(nonJokers.map(t => t.color));
+        if (allSameNum && colorSet.size === nonJokers.length) {
+          return { valid: true, type: 'group', points: targetNum * tiles.length };
+        }
+      }
+
+      // Check RUN: 3+ consecutive numbers, same color, 1..13 no wrap
+      const targetColor = nonJokers[0].color;
+      const allSameColor = nonJokers.every(t => t.color === targetColor);
+      if (allSameColor && tiles.length <= 13) {
+        // Order must be respected for gaps/jokers OR sorted automatically?
+        // In standard Rummikub, a set can be evaluated by the values it forms if arranged consecutively.
+        // We check if there exists a valid consecutive placement of length `tiles.length` within 1..13.
+        const nums = nonJokers.map(t => t.num).sort((a, b) => a - b);
+        const uniqueNums = new Set(nums);
+        if (uniqueNums.size === nums.length) {
+          const minNum = nums[0];
+          const maxNum = nums[nums.length - 1];
+          const span = maxNum - minNum + 1;
+          const gaps = span - nums.length;
+          if (gaps <= jokers) {
+            const extraJokers = jokers - gaps;
+            // Compute best valid starting number (maximize points if jokers extend high end)
+            const maxStart = Math.min(minNum, 13 - tiles.length + 1);
+            const minStart = Math.max(1, minNum - extraJokers);
+            if (maxStart >= minStart) {
+              const startVal = maxStart;
+              let sum = 0;
+              for (let k = 0; k < tiles.length; k++) sum += (startVal + k);
+              return { valid: true, type: 'run', points: sum };
+            }
+          }
+        }
+      }
+
+      return { valid: false, type: null, points: 0 };
+    }
+
+    function sortTilesForGroup(tiles) {
+      return [...tiles].sort((a, b) => {
+        if (a.isJoker && !b.isJoker) return 1;
+        if (!a.isJoker && b.isJoker) return -1;
+        if (a.num !== b.num) return a.num - b.num;
+        return COLOR_ORDER[a.color] - COLOR_ORDER[b.color];
+      });
+    }
+
+    function sortTilesForRun(tiles) {
+      return [...tiles].sort((a, b) => {
+        if (a.isJoker && !b.isJoker) return 1;
+        if (!a.isJoker && b.isJoker) return -1;
+        if (COLOR_ORDER[a.color] !== COLOR_ORDER[b.color]) {
+          return COLOR_ORDER[a.color] - COLOR_ORDER[b.color];
+        }
+        return a.num - b.num;
+      });
+    }
+
+    function calcRackPenalty(rack) {
+      return rack.reduce((sum, t) => sum + (t.isJoker ? 30 : t.num), 0);
+    }
+
+    // =========================================================================
+    // STATE MANAGEMENT
+    // =========================================================================
+    let appState = {
+      mode: 'online', // 'online' | 'local'
+      roomCode: null,
+      myId: null,
+      myName: '',
+      unsubscribe: null,
+      room: null, // Synced Firestore doc OR local game object
+
+      // Turn-local working copy (only modified by active player until End Turn / Reset)
+      workingTable: null,
+      workingRack: null,
+      turnSnapshotTable: null,
+      turnSnapshotRack: null,
+      turnPlayerId: null,
+      playedTileIdsThisTurn: new Set(),
+
+      // UI selection state
+      selected: null // { source: 'rack'|'table', setIndex?: number, tileIndex: number, tile: object }
+    };
+
+    function getRoomDocRef(code) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'rummikub_rooms', code);
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600 text-white' :
+                 type === 'success' ? 'bg-emerald-600 text-white' :
+                 'bg-amber-100 text-stone-900';
+      el.className = `toast-msg px-4 py-2 rounded-xl shadow-lg text-xs sm:text-sm font-bold text-center ${bg}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function showScreen(screenId) {
+      ['screen-home', 'screen-lobby', 'screen-game'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== screenId);
+      });
+    }
+
+    // =========================================================================
+    // ONLINE MULTIPLAYER ACTIONS
+    // =========================================================================
+    async function createOnlineRoom() {
+      const name = document.getElementById('player-name-input').value.trim();
+      if (!name) return showToast('Please enter your name first!', 'error');
+      if (!firebaseReady || !currentUser) return showToast('Online sync unavailable. Try Pass-and-Play!', 'error');
+
+      const code = generateRoomCode();
+      appState.mode = 'online';
+      appState.roomCode = code;
+      appState.myId = currentUser.uid;
+      appState.myName = name;
+
+      const roomData = {
+        code,
+        hostId: currentUser.uid,
+        status: 'lobby', // lobby | playing | finished
+        easyMode: false,
+        players: [{ id: currentUser.uid, name, hasMelded: false, score: 0 }],
+        turnIndex: 0,
+        pool: [],
+        table: [],
+        racks: {},
+        winnerId: null,
+        updatedAt: Date.now()
+      };
+
+      try {
+        await setDoc(getRoomDocRef(code), roomData);
+        subscribeToRoom(code);
+        showScreen('screen-lobby');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not create room. Please try again.', 'error');
+      }
+    }
+
+    async function joinOnlineRoom() {
+      const name = document.getElementById('player-name-input').value.trim();
+      const code = document.getElementById('room-code-input').value.trim().toUpperCase();
+      if (!name) return showToast('Please enter your name first!', 'error');
+      if (code.length !== 4) return showToast('Enter a 4-letter room code!', 'error');
+      if (!firebaseReady || !currentUser) return showToast('Online sync unavailable. Try Pass-and-Play!', 'error');
+
+      try {
+        const ref = getRoomDocRef(code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) return showToast('Room not found! Check the code.', 'error');
+
+        const data = snap.data();
+        const existing = data.players.find(p => p.id === currentUser.uid);
+        if (!existing) {
+          if (data.status !== 'lobby') return showToast('That game has already started!', 'error');
+          if (data.players.length >= 4) return showToast('That room is full (4/4)!', 'error');
+          data.players.push({ id: currentUser.uid, name, hasMelded: false, score: 0 });
+          await updateDoc(ref, { players: data.players, updatedAt: Date.now() });
+        }
+
+        appState.mode = 'online';
+        appState.roomCode = code;
+        appState.myId = currentUser.uid;
+        appState.myName = name;
+        subscribeToRoom(code);
+        showScreen('screen-lobby');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not join room.', 'error');
+      }
+    }
+
+    function subscribeToRoom(code) {
+      if (appState.unsubscribe) appState.unsubscribe();
+      appState.unsubscribe = onSnapshot(getRoomDocRef(code), (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        // Deserialize table (stored as JSON string to avoid Firestore nested array limits)
+        if (typeof data.table === 'string') {
+          try { data.table = JSON.parse(data.table); } catch { data.table = []; }
+        }
+        appState.room = data;
+        handleRoomUpdate();
+      }, (err) => {
+        console.error('Snapshot error:', err);
+        showToast('Lost sync with room.', 'error');
+      });
+    }
+
+    async function persistRoomUpdate(patch) {
+      if (appState.mode === 'local') {
+        Object.assign(appState.room, patch);
+        handleRoomUpdate();
+        return;
+      }
+      const firestorePatch = { ...patch, updatedAt: Date.now() };
+      if (Array.isArray(firestorePatch.table)) {
+        firestorePatch.table = JSON.stringify(firestorePatch.table);
+      }
+      try {
+        await updateDoc(getRoomDocRef(appState.roomCode), firestorePatch);
+      } catch (err) {
+        console.error(err);
+        showToast('Sync failed. Check connection.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // LOCAL PASS-AND-PLAY MODE
+    // =========================================================================
+    function startLocalLobby() {
+      const name = document.getElementById('player-name-input').value.trim() || 'Player 1';
+      appState.mode = 'local';
+      appState.roomCode = 'LOCAL';
+      appState.myId = 'p1';
+      appState.room = {
+        code: 'LOCAL',
+        hostId: 'p1',
+        status: 'lobby',
+        easyMode: false,
+        players: [
+          { id: 'p1', name, hasMelded: false, score: 0 },
+          { id: 'p2', name: 'Player 2', hasMelded: false, score: 0 }
+        ],
+        turnIndex: 0,
+        pool: [],
+        table: [],
+        racks: {},
+        winnerId: null
+      };
+      showScreen('screen-lobby');
+      handleRoomUpdate();
+    }
+
+    // =========================================================================
+    // GAME FLOW: START, TURN SYNC, VICTORY
+    // =========================================================================
+    async function startGame() {
+      const room = appState.room;
+      if (!room || room.players.length < 2) {
+        return showToast('Need at least 2 players to start!', 'error');
+      }
+      const deck = createDeck();
+      const racks = {};
+      const players = room.players.map(p => {
+        const hand = deck.splice(0, 14);
+        racks[p.id] = sortTilesForRun(hand);
+        return { ...p, hasMelded: false };
+      });
+
+      appState.workingTable = null;
+      appState.workingRack = null;
+      appState.selected = null;
+      appState.playedTileIdsThisTurn.clear();
+
+      await persistRoomUpdate({
+        status: 'playing',
+        players,
+        pool: deck,
+        racks,
+        table: [],
+        turnIndex: 0,
+        winnerId: null
+      });
+    }
+
+    function handleRoomUpdate() {
+      const room = appState.room;
+      if (!room) return;
+
+      if (room.status === 'lobby') {
+        showScreen('screen-lobby');
+        renderLobby();
+      } else if (room.status === 'playing') {
+        document.getElementById('modal-victory').classList.add('hidden');
+        showScreen('screen-game');
+        syncTurnSnapshot();
+        renderGame();
+      } else if (room.status === 'finished') {
+        showScreen('screen-game');
+        renderGame();
+        renderVictoryModal();
+      }
+    }
+
+    function getActivePlayer() {
+      return appState.room.players[appState.room.turnIndex];
+    }
+
+    function isMyTurn() {
+      const active = getActivePlayer();
+      if (!active) return false;
+      if (appState.mode === 'local') return true;
+      return active.id === appState.myId;
+    }
+
+    function syncTurnSnapshot() {
+      const room = appState.room;
+      const active = getActivePlayer();
+      if (!active) return;
+
+      const viewerId = appState.mode === 'local' ? active.id : appState.myId;
+      const turnKey = `${room.turnIndex}-${active.id}`;
+
+      if (appState.turnPlayerId !== turnKey) {
+        appState.turnPlayerId = turnKey;
+        appState.workingTable = deepClone(room.table || []);
+        appState.workingRack = deepClone(room.racks[viewerId] || []);
+        appState.turnSnapshotTable = deepClone(room.table || []);
+        appState.turnSnapshotRack = deepClone(room.racks[viewerId] || []);
+        appState.playedTileIdsThisTurn.clear();
+        appState.selected = null;
+
+        if (appState.mode === 'local' && room.status === 'playing') {
+          document.getElementById('pass-next-player').textContent = active.name;
+          document.getElementById('modal-pass-device').classList.remove('hidden');
+        }
+      }
+    }
+
+    // =========================================================================
+    // RENDERING: LOBBY
+    // =========================================================================
+    function renderLobby() {
+      const room = appState.room;
+      const isHost = appState.mode === 'local' || room.hostId === appState.myId;
+
+      document.getElementById('lobby-mode-badge').textContent = appState.mode === 'local' ? 'Pass-and-Play' : 'Online Room';
+      document.getElementById('lobby-code-banner').classList.toggle('hidden', appState.mode === 'local');
+      document.getElementById('display-room-code').textContent = room.code;
+      document.getElementById('lobby-player-count').textContent = room.players.length;
+      document.getElementById('local-add-player-box').classList.toggle('hidden', appState.mode !== 'local' || room.players.length >= 4);
+
+      const list = document.getElementById('lobby-players-list');
+      list.innerHTML = '';
+      room.players.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-black/25 border border-amber-200/15';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-amber-500/25 text-amber-300 font-bold text-xs flex items-center justify-center">${idx + 1}</span>
+            <span class="font-bold text-amber-50 text-sm">${escapeHtml(p.name)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            ${p.id === room.hostId ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/25 text-amber-300">Host</span>' : ''}
+            ${appState.mode === 'local' && room.players.length > 2 ? `<button data-remove-idx="${idx}" class="text-rose-300 hover:text-rose-100 text-xs font-bold px-1.5">✕</button>` : ''}
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      list.querySelectorAll('[data-remove-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.removeIdx);
+          room.players.splice(i, 1);
+          renderLobby();
+        });
+      });
+
+      const easyToggle = document.getElementById('toggle-easy-mode');
+      easyToggle.checked = !!room.easyMode;
+      easyToggle.disabled = !isHost;
+
+      const startBtn = document.getElementById('btn-start-game');
+      const waitMsg = document.getElementById('lobby-wait-msg');
+      startBtn.classList.toggle('hidden', !isHost);
+      waitMsg.classList.toggle('hidden', isHost);
+      startBtn.disabled = room.players.length < 2;
+    }
+
+    // =========================================================================
+    // RENDERING: TILE & GAME TABLE
+    // =========================================================================
+    function createTileElement(tile, options = {}) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      const classes = ['rk-tile', `tile-${tile.color}`];
+      if (options.selected) classes.push('selected');
+      if (options.fromRack) classes.push('from-rack');
+      el.className = classes.join(' ');
+
+      if (tile.isJoker) {
+        el.innerHTML = `
+          <svg viewBox="0 0 36 36" class="w-7 h-7 sm:w-8 sm:h-8 pointer-events-none">
+            <circle cx="18" cy="18" r="14" fill="#fef3c7" stroke="${tile.color === 'red' ? '#dc2626' : '#1f2937'}" stroke-width="2"/>
+            <circle cx="13" cy="15" r="2" fill="#1f2937"/>
+            <circle cx="23" cy="15" r="2" fill="#1f2937"/>
+            <path d="M11 21 Q18 28 25 21" fill="none" stroke="${tile.color === 'red' ? '#dc2626' : '#2563eb'}" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M9 11 L13 6 L18 10 L23 6 L27 11" fill="none" stroke="${tile.color === 'red' ? '#ea580c' : '#2563eb'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `;
+      } else {
+        el.textContent = tile.num;
+      }
+      return el;
+    }
+
+    function renderGame() {
+      const room = appState.room;
+      const active = getActivePlayer();
+      const myTurn = isMyTurn();
+      const viewerId = appState.mode === 'local' ? active.id : appState.myId;
+      const viewerObj = room.players.find(p => p.id === viewerId);
+
+      // Header
+      document.getElementById('game-room-badge').textContent = appState.mode === 'local' ? 'LOCAL' : room.code;
+      document.getElementById('pool-count').textContent = room.pool.length;
+
+      const playersBar = document.getElementById('players-bar');
+      playersBar.innerHTML = '';
+      room.players.forEach((p, idx) => {
+        const isTurn = idx === room.turnIndex;
+        const count = (isTurn && myTurn && appState.workingRack) ? appState.workingRack.length : (room.racks[p.id]?.length ?? 0);
+        const pill = document.createElement('div');
+        pill.className = `px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 shrink-0 border ${
+          isTurn
+            ? 'bg-amber-400 text-stone-950 border-amber-200 shadow'
+            : 'bg-black/30 text-amber-100/80 border-amber-200/15'
+        }`;
+        pill.innerHTML = `<span>${escapeHtml(p.name)}</span><span class="px-1.5 py-0.2 rounded-full ${isTurn ? 'bg-stone-900/20' : 'bg-white/10'}">${count}</span>`;
+        playersBar.appendChild(pill);
+      });
+
+      // Turn Banner
+      const banner = document.getElementById('turn-banner');
+      if (myTurn) {
+        banner.textContent = appState.mode === 'local'
+          ? `${active.name}'s turn — Tap tiles to play`
+          : `Your turn! Tap tiles to play or Draw Tile`;
+        banner.className = 'px-3 py-1.5 text-center text-xs sm:text-sm font-bold tracking-wide shrink-0 bg-emerald-700/90 text-emerald-50 border-b border-emerald-400/40';
+      } else {
+        banner.textContent = `Waiting for ${active.name}...`;
+        banner.className = 'px-3 py-1.5 text-center text-xs sm:text-sm font-bold tracking-wide shrink-0 bg-stone-800/90 text-amber-200/85 border-b border-amber-200/15';
+      }
+
+      // Selection Bar
+      const selBar = document.getElementById('selection-bar');
+      const sel = appState.selected;
+      if (sel && myTurn) {
+        selBar.classList.remove('hidden');
+        document.getElementById('btn-return-to-rack').classList.toggle('hidden', !(sel.source === 'table' && appState.playedTileIdsThisTurn.has(sel.tile.id)));
+        document.getElementById('selection-bar-text').textContent = sel.tile.isJoker
+          ? 'Joker selected — tap a slot or "+ New Set"'
+          : `${sel.tile.color.toUpperCase()} ${sel.tile.num} selected — tap a slot or "+ New Set"`;
+      } else {
+        selBar.classList.add('hidden');
+      }
+
+      // Table Sets
+      const tableData = myTurn ? appState.workingTable : room.table;
+      const container = document.getElementById('table-sets-container');
+      const emptyHint = document.getElementById('table-empty-hint');
+      container.innerHTML = '';
+
+      const showEmpty = (!tableData || tableData.length === 0) && !sel;
+      emptyHint.classList.toggle('hidden', !showEmpty);
+
+      (tableData || []).forEach((set, sIdx) => {
+        const check = validateSet(set);
+        const setEl = document.createElement('div');
+        const hasNewTile = myTurn && set.some(t => appState.playedTileIdsThisTurn.has(t.id));
+        setEl.className = `table-set ${!check.valid ? 'invalid-set' : (hasNewTile ? 'valid-new-set' : '')}`;
+
+        // Drop slot at start of set
+        if (sel && myTurn) {
+          const startSlot = document.createElement('button');
+          startSlot.type = 'button';
+          startSlot.className = 'drop-slot';
+          startSlot.textContent = '+';
+          startSlot.addEventListener('click', () => placeSelectedIntoSet(sIdx, 0));
+          setEl.appendChild(startSlot);
+        }
+
+        set.forEach((tile, tIdx) => {
+          const isSelected = sel && sel.source === 'table' && sel.setIndex === sIdx && sel.tileIndex === tIdx;
+          const tileEl = createTileElement(tile, {
+            selected: isSelected,
+            fromRack: myTurn && appState.playedTileIdsThisTurn.has(tile.id)
+          });
+          if (myTurn) {
+            tileEl.addEventListener('click', () => onTableTileTap(sIdx, tIdx, tile));
+          }
+          setEl.appendChild(tileEl);
+        });
+
+        // Drop slot at end of set
+        if (sel && myTurn) {
+          const endSlot = document.createElement('button');
+          endSlot.type = 'button';
+          endSlot.className = 'drop-slot';
+          endSlot.textContent = '+';
+          endSlot.addEventListener('click', () => placeSelectedIntoSet(sIdx, set.length));
+          setEl.appendChild(endSlot);
+        }
+
+        container.appendChild(setEl);
+      });
+
+      // "+ New Set" button when tile is selected
+      if (myTurn && sel) {
+        const newBtn = document.createElement('button');
+        newBtn.type = 'button';
+        newBtn.className = 'new-set-btn active-target';
+        newBtn.innerHTML = '<span>+ New Set</span>';
+        newBtn.addEventListener('click', placeSelectedIntoNewSet);
+        container.appendChild(newBtn);
+      }
+
+      // Rack
+      const rackEl = document.getElementById('rack-container');
+      rackEl.innerHTML = '';
+      const rackData = myTurn ? appState.workingRack : (room.racks[viewerId] || []);
+      rackData.forEach((tile, idx) => {
+        const isSelected = sel && sel.source === 'rack' && sel.tileIndex === idx;
+        const tileEl = createTileElement(tile, { selected: isSelected });
+        tileEl.addEventListener('click', () => onRackTileTap(idx, tile));
+        rackEl.appendChild(tileEl);
+      });
+
+      // Action Buttons
+      const playedCount = appState.playedTileIdsThisTurn.size;
+      document.getElementById('btn-reset-turn').classList.toggle('hidden', !myTurn || playedCount === 0 && JSON.stringify(appState.workingTable) === JSON.stringify(appState.turnSnapshotTable));
+      document.getElementById('btn-draw-tile').disabled = !myTurn || room.pool.length === 0 || playedCount > 0;
+      document.getElementById('btn-end-turn').disabled = !myTurn || playedCount === 0;
+
+      // Meld badge
+      const meldBadge = document.getElementById('meld-status-badge');
+      if (myTurn && viewerObj && !viewerObj.hasMelded && !room.easyMode) {
+        const pts = calcInitialMeldPoints();
+        meldBadge.textContent = `Meld: ${pts}/30`;
+        meldBadge.classList.remove('hidden');
+      } else {
+        meldBadge.classList.add('hidden');
+      }
+    }
+
+    function calcInitialMeldPoints() {
+      let total = 0;
+      (appState.workingTable || []).forEach(set => {
+        const allNew = set.length > 0 && set.every(t => appState.playedTileIdsThisTurn.has(t.id));
+        if (allNew) {
+          const check = validateSet(set);
+          if (check.valid) total += check.points;
+        }
+      });
+      return total;
+    }
+
+    // =========================================================================
+    // TILE INTERACTION HANDLERS
+    // =========================================================================
+    function onRackTileTap(idx, tile) {
+      if (!isMyTurn()) return showToast('Wait for your turn!');
+      if (appState.selected && appState.selected.source === 'rack' && appState.selected.tileIndex === idx) {
+        appState.selected = null;
+      } else {
+        appState.selected = { source: 'rack', tileIndex: idx, tile };
+      }
+      renderGame();
+    }
+
+    function onTableTileTap(setIndex, tileIndex, tile) {
+      if (!isMyTurn()) return;
+      const room = appState.room;
+      const active = getActivePlayer();
+
+      // Prevent manipulating existing table tiles before initial meld (unless Easy Mode)
+      const isFromMyRack = appState.playedTileIdsThisTurn.has(tile.id);
+      if (!active.hasMelded && !room.easyMode && !isFromMyRack) {
+        return showToast('Complete your 30-pt initial meld before moving table tiles!', 'error');
+      }
+
+      if (appState.selected && appState.selected.source === 'table' &&
+          appState.selected.setIndex === setIndex && appState.selected.tileIndex === tileIndex) {
+        appState.selected = null;
+      } else {
+        appState.selected = { source: 'table', setIndex, tileIndex, tile };
+      }
+      renderGame();
+    }
+
+    function removeSelectedFromSource() {
+      const sel = appState.selected;
+      if (!sel) return null;
+      if (sel.source === 'rack') {
+        const [removed] = appState.workingRack.splice(sel.tileIndex, 1);
+        appState.playedTileIdsThisTurn.add(removed.id);
+        return removed;
+      } else {
+        const set = appState.workingTable[sel.setIndex];
+        const [removed] = set.splice(sel.tileIndex, 1);
+        if (set.length === 0) {
+          appState.workingTable.splice(sel.setIndex, 1);
+        }
+        return removed;
+      }
+    }
+
+    function placeSelectedIntoSet(targetSetIndex, insertPos) {
+      if (!appState.selected) return;
+      const active = getActivePlayer();
+      const targetSet = appState.workingTable[targetSetIndex];
+      if (!active.hasMelded && !appState.room.easyMode) {
+        const hasExistingTile = targetSet.some(t => !appState.playedTileIdsThisTurn.has(t.id));
+        if (hasExistingTile) {
+          return showToast('First play must use only your own tiles!', 'error');
+        }
+      }
+
+      const sel = appState.selected;
+      const movingFromSameSet = sel.source === 'table' && sel.setIndex === targetSetIndex;
+      const tile = removeSelectedFromSource();
+      if (!tile) return;
+
+      // Re-index if source set was deleted or shifted
+      let adjSetIdx = targetSetIndex;
+      if (sel.source === 'table' && !movingFromSameSet) {
+        const origLen = appState.workingTable.length;
+        if (sel.setIndex < targetSetIndex && origLen < appState.turnSnapshotTable?.length) {
+          adjSetIdx = Math.max(0, targetSetIndex - 1);
+        }
+      }
+      const finalSet = appState.workingTable[adjSetIdx] || appState.workingTable[appState.workingTable.length - 1];
+      if (!finalSet) {
+        appState.workingTable.push([tile]);
+      } else {
+        const clampedPos = Math.min(insertPos, finalSet.length);
+        finalSet.splice(clampedPos, 0, tile);
+      }
+      appState.selected = null;
+      renderGame();
+    }
+
+    function placeSelectedIntoNewSet() {
+      if (!appState.selected) return;
+      const tile = removeSelectedFromSource();
+      if (!tile) return;
+      appState.workingTable.push([tile]);
+      appState.selected = null;
+      renderGame();
+    }
+
+    function returnSelectedToRack() {
+      const sel = appState.selected;
+      if (!sel || sel.source !== 'table') return;
+      if (!appState.playedTileIdsThisTurn.has(sel.tile.id)) {
+        return showToast('You can only return tiles you played this turn!', 'error');
+      }
+      const tile = removeSelectedFromSource();
+      if (!tile) return;
+      appState.playedTileIdsThisTurn.delete(tile.id);
+      appState.workingRack.push(tile);
+      appState.selected = null;
+      renderGame();
+    }
+
+    function resetTurn() {
+      appState.workingTable = deepClone(appState.turnSnapshotTable);
+      appState.workingRack = deepClone(appState.turnSnapshotRack);
+      appState.playedTileIdsThisTurn.clear();
+      appState.selected = null;
+      renderGame();
+      showToast('Turn reset to start state');
+    }
+
+    // =========================================================================
+    // END TURN / DRAW TILE / VALIDATION
+    // =========================================================================
+    async function handleDrawTile() {
+      if (!isMyTurn()) return;
+      const room = appState.room;
+      if (room.pool.length === 0) return showToast('The pool is empty!', 'error');
+      if (appState.playedTileIdsThisTurn.size > 0) {
+        return showToast('Tap Reset first if you want to draw instead.', 'error');
+      }
+
+      const active = getActivePlayer();
+      const newPool = deepClone(room.pool);
+      const drawn = newPool.pop();
+      const newRack = [...appState.workingRack, drawn];
+      const newRacks = deepClone(room.racks);
+      newRacks[active.id] = newRack;
+
+      const nextTurn = (room.turnIndex + 1) % room.players.length;
+      appState.turnPlayerId = null;
+      appState.selected = null;
+      showToast(`Drew ${drawn.isJoker ? 'a JOKER!' : drawn.color.toUpperCase() + ' ' + drawn.num}`);
+
+      await persistRoomUpdate({
+        pool: newPool,
+        racks: newRacks,
+        turnIndex: nextTurn
+      });
+    }
+
+    async function handleEndTurn() {
+      if (!isMyTurn()) return;
+      const room = appState.room;
+      const active = getActivePlayer();
+
+      if (appState.playedTileIdsThisTurn.size === 0) {
+        return showToast('Play at least 1 tile, or tap Draw Tile!', 'error');
+      }
+
+      // Validate every set on the table
+      for (let i = 0; i < appState.workingTable.length; i++) {
+        const res = validateSet(appState.workingTable[i]);
+        if (!res.valid) {
+          return showToast('Fix the red highlighted invalid sets first!', 'error');
+        }
+      }
+
+      // Initial meld check
+      let updatedPlayers = deepClone(room.players);
+      const pObj = updatedPlayers[room.turnIndex];
+      if (!pObj.hasMelded) {
+        if (!room.easyMode) {
+          const pts = calcInitialMeldPoints();
+          if (pts < 30) {
+            return showToast(`Initial meld must be at least 30 pts (currently ${pts})!`, 'error');
+          }
+        }
+        pObj.hasMelded = true;
+      }
+
+      const newRacks = deepClone(room.racks);
+      newRacks[active.id] = deepClone(appState.workingRack);
+
+      // Check victory!
+      if (appState.workingRack.length === 0) {
+        await persistRoomUpdate({
+          table: appState.workingTable,
+          racks: newRacks,
+          players: updatedPlayers,
+          status: 'finished',
+          winnerId: active.id
+        });
+        return;
+      }
+
+      const nextTurn = (room.turnIndex + 1) % room.players.length;
+      appState.turnPlayerId = null;
+      appState.selected = null;
+
+      await persistRoomUpdate({
+        table: appState.workingTable,
+        racks: newRacks,
+        players: updatedPlayers,
+        turnIndex: nextTurn
+      });
+    }
+
+    function renderVictoryModal() {
+      const room = appState.room;
+      const winner = room.players.find(p => p.id === room.winnerId) || room.players[0];
+      document.getElementById('winner-name').textContent = winner.name;
+
+      const scoresEl = document.getElementById('victory-scores');
+      scoresEl.innerHTML = '';
+      room.players.forEach(p => {
+        const rack = room.racks[p.id] || [];
+        const penalty = calcRackPenalty(rack);
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between text-sm';
+        row.innerHTML = `
+          <span class="font-bold ${p.id === winner.id ? 'text-amber-300' : 'text-amber-50'}">
+            ${p.id === winner.id ? '👑 ' : ''}${escapeHtml(p.name)}
+          </span>
+          <span class="font-mono font-bold ${p.id === winner.id ? 'text-emerald-300' : 'text-rose-300'}">
+            ${p.id === winner.id ? 'WINNER (0)' : `-${penalty} pts (${rack.length} left)`}
+          </span>
+        `;
+        scoresEl.appendChild(row);
+      });
+
+      document.getElementById('modal-victory').classList.remove('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('btn-create-room').addEventListener('click', createOnlineRoom);
+    document.getElementById('btn-open-join').addEventListener('click', () => {
+      document.getElementById('join-code-box').classList.toggle('hidden');
+      document.getElementById('room-code-input').focus();
+    });
+    document.getElementById('btn-join-confirm').addEventListener('click', joinOnlineRoom);
+    document.getElementById('btn-local-mode').addEventListener('click', startLocalLobby);
+
+    document.getElementById('btn-copy-code').addEventListener('click', () => {
+      const code = document.getElementById('display-room-code').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(`Copied room code ${code}!`, 'success');
+    });
+
+    document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+      if (appState.unsubscribe) { appState.unsubscribe(); appState.unsubscribe = null; }
+      appState.room = null;
+      showScreen('screen-home');
+    });
+
+    document.getElementById('btn-add-local-player').addEventListener('click', () => {
+      const inp = document.getElementById('local-player-name');
+      const name = inp.value.trim();
+      if (!name) return;
+      if (appState.room.players.length >= 4) return;
+      appState.room.players.push({ id: `p${Date.now()}`, name, hasMelded: false, score: 0 });
+      inp.value = '';
+      renderLobby();
+    });
+
+    document.getElementById('toggle-easy-mode').addEventListener('change', (e) => {
+      persistRoomUpdate({ easyMode: e.target.checked });
+    });
+
+    document.getElementById('btn-start-game').addEventListener('click', startGame);
+
+    document.getElementById('btn-sort-group').addEventListener('click', () => {
+      if (!appState.workingRack) return;
+      appState.workingRack = sortTilesForGroup(appState.workingRack);
+      appState.selected = null;
+      renderGame();
+    });
+
+    document.getElementById('btn-sort-run').addEventListener('click', () => {
+      if (!appState.workingRack) return;
+      appState.workingRack = sortTilesForRun(appState.workingRack);
+      appState.selected = null;
+      renderGame();
+    });
+
+    document.getElementById('btn-reset-turn').addEventListener('click', resetTurn);
+    document.getElementById('btn-draw-tile').addEventListener('click', handleDrawTile);
+    document.getElementById('btn-end-turn').addEventListener('click', handleEndTurn);
+    document.getElementById('btn-return-to-rack').addEventListener('click', returnSelectedToRack);
+    document.getElementById('btn-cancel-selection').addEventListener('click', () => {
+      appState.selected = null;
+      renderGame();
+    });
+
+    document.getElementById('btn-pass-ready').addEventListener('click', () => {
+      document.getElementById('modal-pass-device').classList.add('hidden');
+    });
+
+    document.getElementById('btn-game-rules').addEventListener('click', () => {
+      document.getElementById('modal-rules').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-rules').addEventListener('click', () => {
+      document.getElementById('modal-rules').classList.add('hidden');
+    });
+
+    document.getElementById('btn-play-again').addEventListener('click', startGame);
+    document.getElementById('btn-victory-home').addEventListener('click', () => {
+      document.getElementById('modal-victory').classList.add('hidden');
+      if (appState.unsubscribe) { appState.unsubscribe(); appState.unsubscribe = null; }
+      appState.room = null;
+      showScreen('screen-home');
+    });
+
+    // Boot
+    initFirebase();
+  </script>
+</body>
+</html>
